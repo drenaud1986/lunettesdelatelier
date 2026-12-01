@@ -164,6 +164,8 @@
       down = false;
       track.classList.remove('is-drag');
       if (moved) {
+        track.dataset.dragged = '1';
+        setTimeout(() => { delete track.dataset.dragged; }, 50);
         const w = cardW();
         track.scrollTo({ left: Math.round(track.scrollLeft / w) * w, behavior: 'smooth' });
       }
@@ -328,34 +330,45 @@
         el.controls = true; el.playsInline = true; el.preload = 'metadata';
       } else {
         el = document.createElement('img');
-        el.src = it.img; el.alt = L(it.cap);
+        el.src = it.img; el.alt = it.alt || L(it.cap) || '';
         el.addEventListener('click', () => media.classList.toggle('is-zoom'));
       }
       media.appendChild(el);
-      $('#lb-caption').textContent = L(it.cap);
+      $('#lb-caption').textContent = it.cap ? L(it.cap) : '';
       $('#lb-count').textContent = set.items.length > 1 ? `${idx + 1} / ${set.items.length}` : '';
       $$('button', thumbs).forEach((b, k) => b.classList.toggle('is-current', k === idx));
     };
-    const open = (key) => {
-      set = PRESS[key];
-      if (!set) return;
+    // set = { source, title, items: [{ img | video, mini?, cap?, alt? }] }
+    const open = (s, start = 0) => {
+      if (!s || !s.items.length) return;
+      set = s;
       $('#lb-source').textContent = L(set.source);
       $('#lb-titre').textContent = L(set.title);
       const many = set.items.length > 1;
       $$('[data-lb-prev],[data-lb-next]', lb).forEach((b) => { b.hidden = !many; });
-      thumbs.innerHTML = many ? set.items.map((it, k) => `<button type="button" data-k="${k}" aria-label="${T.see(k + 1)}" class="${it.video ? 'is-video' : ''}">${it.video ? '▶' : `<img src="${it.img}" alt="">`}</button>`).join('') : '';
+      thumbs.innerHTML = many ? set.items.map((it, k) => `<button type="button" data-k="${k}" aria-label="${T.see(k + 1)}" class="${it.video ? 'is-video' : ''}">${it.video ? '▶' : `<img src="${it.mini || it.img}" alt="" loading="lazy">`}</button>`).join('') : '';
       $$('button', thumbs).forEach((b) => b.addEventListener('click', () => show(+b.dataset.k)));
-      show(0);
+      show(start);
       lb.showModal();
       document.body.classList.add('lb-open');
+      $('.is-current', thumbs)?.scrollIntoView({ block: 'nearest', inline: 'center' });
     };
+    // Créations et galerie boutique : données générées par outils/build.js
+    let DATA = {};
+    try { DATA = JSON.parse($('#donnees')?.textContent || '{}'); } catch (e) { /* page sans données */ }
+    const asSet = (d) => d && { source: d.s, title: d.t, items: d.p };
+    $$('[data-crea]').forEach((b) => b.addEventListener('click', () => {
+      if (b.closest('.carousel__track')?.dataset.dragged) return; // c'était un glisser, pas un clic
+      open(asSet(DATA.creations?.[b.dataset.crea]));
+    }));
+    $$('[data-galerie]').forEach((b) => b.addEventListener('click', () => open(asSet(DATA.galerie), +b.dataset.galerie)));
     const close = () => lb.close();
     lb.addEventListener('close', () => {
       if (lb.open) return; // rouvert entre-temps
       media.innerHTML = '';
       document.body.classList.remove('lb-open');
     });
-    $$('[data-press]').forEach((b) => b.addEventListener('click', () => open(b.dataset.press)));
+    $$('[data-press]').forEach((b) => b.addEventListener('click', () => open(PRESS[b.dataset.press])));
     $('[data-close]', lb).addEventListener('click', close);
     $('[data-lb-prev]', lb).addEventListener('click', () => show(idx - 1));
     $('[data-lb-next]', lb).addEventListener('click', () => show(idx + 1));
