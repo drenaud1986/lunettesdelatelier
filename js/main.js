@@ -3,7 +3,7 @@
   document.documentElement.classList.add('js');
 
   /* Liens de l'ancien site (#magasin, #services…) vers les nouvelles sections */
-  const OLD = { '#magasin': '#boutique', '#services': '#boutique', '#galerie': '#creations', '#contacts': '#contact' };
+  const OLD = { '#magasin': '#boutique', '#services': '#boutique', '#galerie': '#creations', '#contacts': '#contact', '#parcours': '#savoir-faire' };
   if (OLD[location.hash]) {
     const to = OLD[location.hash];
     history.replaceState(null, '', to);
@@ -19,7 +19,7 @@
     mapTitle: 'Map to the shop',
     missing: 'Please fill in the highlighted fields.',
     sending: 'Sending…', send: 'Send my request',
-    thanks: '<h3>Thank you!</h3><p>Your request has been sent.<br>Harold or Élise will call you back shortly to confirm your appointment.</p>',
+    thanks: '<h3>Thank you!</h3><p>Your request has been sent.<br><strong>This is a request, not a booking yet:</strong> Harold or Élise will call you back shortly to confirm the day and time.</p>',
     error: 'Sending failed. Please call us on <a href="tel:+33493332715">+33 4 93 33 27 15</a> or write to <a href="mailto:lunettesdelatelier@gmail.com">lunettesdelatelier@gmail.com</a>.',
     see: (k) => `Show item ${k}`,
   } : {
@@ -28,7 +28,7 @@
     mapTitle: 'Plan d\'accès à la boutique',
     missing: 'Merci de compléter les champs indiqués.',
     sending: 'Envoi en cours…', send: 'Envoyer ma demande',
-    thanks: '<h3>Merci !</h3><p>Votre demande est bien partie.<br>Harold ou Élise vous rappelle très vite pour confirmer votre rendez-vous.</p>',
+    thanks: '<h3>Merci !</h3><p>Votre demande est bien partie.<br><strong>C\'est une demande, pas encore une réservation :</strong> Harold ou Élise vous rappelle très vite pour confirmer le jour et l\'heure.</p>',
     error: 'L\'envoi n\'a pas fonctionné. Appelez-nous au <a href="tel:+33493332715">04 93 33 27 15</a> ou écrivez à <a href="mailto:lunettesdelatelier@gmail.com">lunettesdelatelier@gmail.com</a>.',
     see: (k) => `Voir l'élément ${k}`,
   };
@@ -36,14 +36,9 @@
   const $ = (s, c = document) => c.querySelector(s);
   const $$ = (s, c = document) => [...c.querySelectorAll(s)];
 
-  /* En-tête compact + barre mobile */
+  /* En-tête compact */
   const header = $('#header');
-  const mobilebar = $('.mobilebar');
-  const onScroll = () => {
-    const y = window.scrollY;
-    header.classList.toggle('is-small', y > 40);
-    if (mobilebar) mobilebar.classList.toggle('is-visible', y > window.innerHeight * 0.6);
-  };
+  const onScroll = () => header.classList.toggle('is-small', window.scrollY > 40);
   onScroll();
   window.addEventListener('scroll', onScroll, { passive: true });
 
@@ -56,7 +51,8 @@
     burger.setAttribute('aria-expanded', String(open));
     burger.setAttribute('aria-label', open ? T.menuClose : T.menuOpen);
   });
-  $$('a', nav).forEach((a) => a.addEventListener('click', closeNav));
+  $$('a', header).forEach((a) => a.addEventListener('click', closeNav));
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeNav(); });
 
   /* Lien actif selon la section visible */
   const links = $$('.nav a[href^="#"]');
@@ -86,30 +82,6 @@
   // l'accueil apparaît tout de suite, sans attendre le défilement
   requestAnimationFrame(() => $$('.hero .reveal').forEach((el) => el.classList.add('is-in')));
 
-  /* Compteurs */
-  const countIO = new IntersectionObserver((entries) => {
-    entries.forEach((e) => {
-      if (!e.isIntersecting) return;
-      countIO.unobserve(e.target);
-      const el = e.target;
-      const end = +el.dataset.count;
-      const pre = el.dataset.prefix || '';
-      const suf = el.dataset.suffix || '';
-      const start = end > 1000 ? end - 40 : 0;
-      if (reduce) return;
-      const t0 = performance.now();
-      const dur = 1600;
-      const step = (t) => {
-        const k = Math.min((t - t0) / dur, 1);
-        const v = Math.round(start + (end - start) * (1 - Math.pow(1 - k, 3)));
-        el.textContent = pre + v + suf;
-        if (k < 1) requestAnimationFrame(step);
-      };
-      requestAnimationFrame(step);
-    });
-  }, { threshold: 0.6 });
-  $$('[data-count]').forEach((el) => countIO.observe(el));
-
   /* Parallaxe légère de la photo d'accueil */
   const par = $('[data-parallax] img');
   if (par && !reduce) {
@@ -120,7 +92,7 @@
       ticking = true;
       requestAnimationFrame(() => {
         const y = window.scrollY;
-        if (y < window.innerHeight * 1.2) par.style.transform = `translateY(${-y * f}px)`;
+        if (y < window.innerHeight * 1.2) par.style.transform = `translateY(${-Math.min(y * f, par.offsetHeight - par.parentElement.offsetHeight)}px)`;
         ticking = false;
       });
     }, { passive: true });
